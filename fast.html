@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>胖橘的温泉旅馆</title>
+<link rel="icon" href="data:,">
+<style id="wait">body{background:#fff2d4;color:#733f26;text-align:center;font:16px system-ui;margin:35vh auto}progress{accent-color:#cd6947;width:210px}a{color:#984128}</style>
+<body><h2>胖橘的温泉旅馆</h2><progress max="5" value="0"></progress><p>正在准备温泉…</p><a href="">重新加载</a>
+<script>
+const checks={"index.html":"sha256-SjOfYDPp5F3HfQgU6HQQBW6GeEmMIjPpoxnq3hsNGCs=","game.js":"sha256-2nP3byBqiFLu67q9zHOKoHwa8wkbf9b9J0OkPZ7ONsA=","inn.pack":"sha256-iNun6i99sm+oQC3YXqjyNbxOkG1LeO8OOwKundvBPx8=","machines.pack":"sha256-vbBlNE3iWKgtSVfydqmxWPvfBSvkoPZR6lMy4NqWS+8=","inn.webp":"sha256-CDal9jvGWbjxakDj5hl583GlrNmcxn/ksFld51DJA9E=","cat.webp":"sha256-UzzsTWcHjWK90wxcTODCLhir37AM4cHt0+XizW0oKqo=","afternoon.mp3":"sha256-dWY5P8mHGBQQEbHuKUl0WEkQVYVUCGkIX3tz1+sBbBQ=","data.json":"sha256-IE8W+rjMdYRxD7oGW8wZ3Owuy4EYYxSaM1/H4kFQAxM="}, base='/gh/sodasbyebye-hub/pangju-onsen@ebd408412d9f2977ff3c8d2cc67f51741f74aae6/'
+const origins=['https://cdn.jsdelivr.net'+base,'https://gcore.jsdelivr.net'+base,'./']
+const net=window.fetch.bind(window),pending={}
+async function download(f){
+ let cache
+ try{
+  cache=await caches.open('onsen-fast-v1')
+  const hit=await cache.match('./'+f+'?hash='+encodeURIComponent(checks[f]))
+  if(hit)return hit
+ }catch{}
+ for(const root of origins){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),root==='./'?45000:12500)
+  try{
+   const response=await net(root+f,{integrity:checks[f],signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+   if(!response.ok)continue
+   const verified=new Response(await response.blob())
+   cache?.put('./'+f+'?hash='+encodeURIComponent(checks[f]),verified.clone()).catch(()=>{})
+   return verified
+  }catch{}finally{clearTimeout(timer)}
+ }
+ throw Error(f)
+}
+function get(f){
+ if(!pending[f])pending[f]=download(f).catch(err=>{delete pending[f];throw err})
+ return pending[f].then(r=>r.clone())
+}
+async function launch(){
+ const bar=document.querySelector('progress')
+ const [html,js]=await Promise.all(['index.html','game.js','inn.pack','machines.pack','data.json'].map(async f=>{
+  const r=await get(f);bar.value++
+  return f.endsWith('pack')?null:r.text()
+ }))
+ const doc=new DOMParser().parseFromString(html,'text/html')
+ doc.querySelector('script').remove()
+ const style=doc.querySelector('style')
+ const original=style.textContent
+ const images={}
+ function refresh(){style.textContent=original.replace(/url[(]["']?(inn|cat|spring)[.]webp["']?[)]/g,(_,name)=>images[name]?'url('+images[name]+')':'none')}
+ refresh()
+ document.getElementById('wait').replaceWith(style)
+ document.body.replaceChildren(...doc.body.childNodes)
+ for(const name of ['inn','cat'])get(name+'.webp').then(r=>r.blob()).then(b=>{images[name]=URL.createObjectURL(b);refresh()}).catch(()=>{})
+ window.innResource=(path,opts)=>typeof path==='string'&&Object.hasOwn(checks,path.slice(2))?get(path.slice(2)):net(path,opts)
+ const tag=document.createElement('script')
+ tag.textContent='(function(fetch){'+js+'\n})(window.innResource)'
+ document.body.append(tag)
+}
+launch().catch(()=>{document.querySelector('p').textContent='资源未能下载完成，请重试。存档已保留。'})
+</script></body></html>
