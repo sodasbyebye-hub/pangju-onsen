@@ -1,4 +1,4 @@
-const version='pangju-web-20261217-31'
+const version='pangju-web-20261217-32'
 const files=["./","cat.webp","spring.webp","inn.webp","inn.pack","machines.pack","afternoon.mp3","data.json","game.js","index.html","app.webmanifest","three-license.txt"]
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
